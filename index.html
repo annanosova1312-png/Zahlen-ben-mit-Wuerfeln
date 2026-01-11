@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zahlen üben mit Würfeln</title>
+
+<style>
+:root{
+  --bg:#f2f6ff;
+  --card:#ffffff;
+  --primary:#3b6cff;
+  --success:#4caf50;
+  --shadow:0 10px 30px rgba(0,0,0,.15);
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family: system-ui, sans-serif;
+  background: radial-gradient(circle at top, #eaf0ff, #dfe7ff);
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  min-height:100vh;
+}
+
+.card{
+  background:var(--card);
+  width:min(920px, 95vw);
+  padding:24px;
+  border-radius:24px;
+  box-shadow:var(--shadow);
+  text-align:center;
+  position:relative;
+}
+
+h1{
+  margin:8px 0 6px;
+  font-size:clamp(22px,4vw,34px);
+  color:#24336b;
+}
+
+/* Logo */
+.logo{
+  width:160px;
+  max-width:60%;
+  margin:6px auto 14px;
+  display:block;
+  animation:logoIn .6s ease;
+}
+
+@keyframes logoIn{
+  from{opacity:0; transform:scale(.92)}
+  to{opacity:1; transform:scale(1)}
+}
+
+/* Dice area */
+.dice-area{
+  position:relative;
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:18px;
+  padding:10px;
+}
+
+.die{
+  background:#fff;
+  border-radius:18px;
+  padding:10px;
+  box-shadow:var(--shadow);
+  position:relative;
+  cursor:pointer;
+  touch-action:manipulation;
+  transition:.2s;
+  outline:3px solid transparent;
+}
+
+.die img{
+  width:100%;
+  max-width:120px;
+  display:block;
+  margin:auto;
+}
+
+.die.playing{
+  outline-color:var(--primary);
+}
+
+.die.heard{
+  background:#e8f6ec;
+  outline-color:var(--success);
+}
+
+.check{
+  position:absolute;
+  top:8px;
+  right:10px;
+  font-size:26px;
+  color:var(--success);
+  display:none;
+}
+
+.die.heard .check{display:block}
+
+/* Buttons */
+.controls{
+  display:flex;
+  justify-content:center;
+  gap:16px;
+  margin-top:20px;
+  flex-wrap:wrap;
+}
+
+button{
+  border:none;
+  border-radius:14px;
+  padding:14px 22px;
+  font-size:18px;
+  cursor:pointer;
+  background:#eef2ff;
+  box-shadow:var(--shadow);
+}
+
+button.primary{
+  background:var(--primary);
+  color:#fff;
+}
+
+/* Confetti */
+.confetti{
+  position:absolute;
+  width:8px;
+  height:8px;
+  background:red;
+  pointer-events:none;
+  animation:fall 900ms ease-out forwards;
+}
+
+@keyframes fall{
+  to{
+    transform:translateY(80px) rotate(360deg);
+    opacity:0;
+  }
+}
+
+/* Big win */
+.big-win{
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:clamp(28px,5vw,48px);
+  background:rgba(255,255,255,.9);
+  border-radius:24px;
+  animation:fadein .4s ease;
+}
+
+@keyframes fadein{
+  from{opacity:0}
+  to{opacity:1}
+}
+
+/* Drop animation */
+@keyframes drop{
+  from{
+    transform:translateY(-120px) rotate(-25deg);
+    opacity:0;
+  }
+  to{
+    transform:translateY(0) rotate(0);
+    opacity:1;
+  }
+}
+</style>
+</head>
+
+<body>
+<div class="card">
+  <img src="frau_anna.png" alt="Frau Anna" class="logo">
+
+  <h1>Zahlen üben mit Würfeln</h1>
+
+  <div class="dice-area" id="diceArea"></div>
+
+  <div class="controls">
+    <button id="resetBtn">Reset</button>
+    <button class="primary" id="newBtn">Nochmal kippen</button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "diceGameState";
+let state;
+let currentAudio = null;
+
+function randomDice(){
+  return Array.from({length:6}, ()=>Math.floor(Math.random()*6)+1);
+}
+
+function loadState(){
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if(saved){
+    state = JSON.parse(saved);
+  }else{
+    state = {
+      dice: randomDice(),
+      heard: Array(6).fill(false)
+    };
+    saveState();
+  }
+}
+
+function saveState(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function playSound(num, die){
+  if(currentAudio){
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+  }
+  const audio = new Audio(num + ".mp3");
+  currentAudio = audio;
+  die.classList.add("playing");
+  audio.onended = ()=>die.classList.remove("playing");
+  audio.play();
+}
+
+function miniConfetti(x,y){
+  for(let i=0;i<6;i++){
+    const c = document.createElement("div");
+    c.className="confetti";
+    c.style.left=x+"px";
+    c.style.top=y+"px";
+    c.style.background=`hsl(${Math.random()*360},90%,60%)`;
+    document.body.appendChild(c);
+    setTimeout(()=>c.remove(),900);
+  }
+}
+
+function checkWin(){
+  if(state.heard.every(v=>v)){
+    const win = document.createElement("div");
+    win.className="big-win";
+    win.textContent="🎉 Super! 🎉";
+    document.querySelector(".card").appendChild(win);
+    for(let i=0;i<40;i++){
+      miniConfetti(window.innerWidth/2, window.innerHeight/3);
+    }
+    setTimeout(()=>win.remove(),1800);
+  }
+}
+
+function render(){
+  const area = document.getElementById("diceArea");
+  area.innerHTML="";
+  state.dice.forEach((num,i)=>{
+    const d = document.createElement("div");
+    d.className="die";
+    if(state.heard[i]) d.classList.add("heard");
+    d.style.animation=`drop .5s ease ${(i*0.12)}s backwards`;
+
+    d.innerHTML=`
+      <img src="${num}.png" alt="${num}">
+      <div class="check">✓</div>
+    `;
+
+    d.addEventListener("pointerdown",(e)=>{
+      playSound(num,d);
+      if(!state.heard[i]){
+        state.heard[i]=true;
+        d.classList.add("heard");
+        miniConfetti(e.clientX,e.clientY);
+        saveState();
+        checkWin();
+      }
+    });
+
+    area.appendChild(d);
+  });
+}
+
+/* Buttons */
+document.getElementById("resetBtn").onclick=()=>{
+  state.heard = Array(6).fill(false);
+  saveState();
+  render();
+};
+
+document.getElementById("newBtn").onclick=()=>{
+  state = {dice:randomDice(), heard:Array(6).fill(false)};
+  saveState();
+  render();
+};
+
+/* Init */
+loadState();
+render();
+</script>
+</body>
+</html>
